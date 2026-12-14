@@ -101,6 +101,19 @@ if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
 endif()
 
 if (ENABLE_LTO)
+    # GCC LTO needs the BFD linker plugin. Systems that point /usr/bin/ld at
+    # LLD or mold (e.g. via update-alternatives) fail CheckIPOSupported with
+    # "undefined symbol: main". Force BFD for the IPO try_compile and the build.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fuse-ld=bfd")
+        set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -fuse-ld=bfd")
+        set(CMAKE_MODULE_LINKER_FLAGS "${CMAKE_MODULE_LINKER_FLAGS} -fuse-ld=bfd")
+        list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES
+            CMAKE_EXE_LINKER_FLAGS
+            CMAKE_SHARED_LINKER_FLAGS
+            CMAKE_MODULE_LINKER_FLAGS
+        )
+    endif()
     include(CheckIPOSupported)
     check_ipo_supported() # fatal error if IPO is not supported
 endif()
