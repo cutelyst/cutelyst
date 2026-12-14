@@ -136,7 +136,7 @@ set_target_properties(Cutelyst${PROJECT_VERSION_MAJOR}Qt${QT_VERSION_MAJOR} PROP
 )
 target_link_libraries(Cutelyst${PROJECT_VERSION_MAJOR}Qt${QT_VERSION_MAJOR}
     PUBLIC
-        $<BUILD_INTERFACE:Cutelyst::CompileOptions>
+        $<BUILD_LOCAL_INTERFACE:Cutelyst::CompileOptions>
         Qt::Core
         Qt::Network
 )
