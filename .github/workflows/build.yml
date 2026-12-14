@@ -26,6 +26,11 @@ jobs:
         config:
           - qt_version: 6.5.3
           - qt_version: 6.9.0
+        exclude:
+          # Qt 6.5 headers use stdext::, which newer MSVC on windows-latest no longer provides.
+          - os: windows-latest
+            config:
+              qt_version: 6.5.3
 
     steps:
       - name: Install dependencies on Ubuntu

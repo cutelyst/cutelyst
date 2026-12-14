@@ -25,10 +25,12 @@ set_target_properties(${target_name} PROPERTIES
 set_compiler_flags(${target_name})
 
 target_link_libraries(Cutelyst${PROJECT_VERSION_MAJOR}Qt${QT_VERSION_MAJOR}EventLoopEpoll
-    Qt::Core
+    PRIVATE Qt::Core
 )
 if(TARGET epoll-shim::epoll-shim) # FreeBSD only
-    target_link_libraries(Cutelyst${PROJECT_VERSION_MAJOR}Qt${QT_VERSION_MAJOR}EventLoopEpoll epoll-shim::epoll-shim)
+    target_link_libraries(Cutelyst${PROJECT_VERSION_MAJOR}Qt${QT_VERSION_MAJOR}EventLoopEpoll
+        PRIVATE epoll-shim::epoll-shim
+    )
 endif()
 
 install(TARGETS Cutelyst${PROJECT_VERSION_MAJOR}Qt${QT_VERSION_MAJOR}EventLoopEpoll EXPORT CutelystTargets DESTINATION ${CMAKE_INSTALL_LIBDIR})

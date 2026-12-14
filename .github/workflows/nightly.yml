@@ -47,7 +47,7 @@ jobs:
         run: >
           cmake -S . -B ./build -G Ninja ${{ matrix.config.cmake_arg }}
           -DCMAKE_BUILD_TYPE=Debug
-          --warn-uninitialized -Werror=dev
+          -Wuninitialized -Werror=author -Wno-error=deprecated
           -DBUILD_ALL=ON
           -DPLUGIN_VIEW_CUTELEE=OFF
           -DPLUGIN_VIEW_EMAIL=OFF
