@@ -135,8 +135,10 @@ set_target_properties(Cutelyst${PROJECT_VERSION_MAJOR}Qt${QT_VERSION_MAJOR} PROP
     SOVERSION ${CUTELYST_API_LEVEL}
 )
 target_link_libraries(Cutelyst${PROJECT_VERSION_MAJOR}Qt${QT_VERSION_MAJOR}
-    Qt::Core
-    Qt::Network
+    PUBLIC
+        $<BUILD_INTERFACE:Cutelyst::CompileOptions>
+        Qt::Core
+        Qt::Network
 )
 
 set_property(TARGET Cutelyst${PROJECT_VERSION_MAJOR}Qt${QT_VERSION_MAJOR} PROPERTY PUBLIC_HEADER ${cutelystqt_HEADERS})

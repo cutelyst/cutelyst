@@ -1,8 +1,3 @@
-# urifor and csrf_token
-if (PLUGIN_CSRFPROTECTION)
-add_definitions(-DPLUGIN_CSRFPROTECTION_ENABLED)
-endif (PLUGIN_CSRFPROTECTION)
-
 set(cutelee_plugin_SRC
     urifor.cpp
     urifor.h
@@ -44,6 +39,8 @@ target_link_libraries(${target_name}
         Cutelyst::Core
 )
 if (PLUGIN_CSRFPROTECTION)
+    # urifor and csrf_token
+    target_compile_definitions(${target_name} PRIVATE PLUGIN_CSRFPROTECTION_ENABLED)
     target_link_libraries(${target_name}
         PRIVATE Cutelyst::CSRFProtection
     )

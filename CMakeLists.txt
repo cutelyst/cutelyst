@@ -12,6 +12,11 @@ include(GenerateExportHeader)
 
 set(QT_VERSION_MAJOR 6)
 set(QT_MINIMUM_VERSION 6.5)
+# Prefer NEW before find_package(Qt): newer Qt honors a user-set CMP0156 and
+# avoids forcing OLD (which CMake 4.5+ treats as a deprecated author warning).
+if(POLICY CMP0156)
+    cmake_policy(SET CMP0156 NEW)
+endif()
 find_package(Qt${QT_VERSION_MAJOR} ${QT_MINIMUM_VERSION} COMPONENTS Core Network Sql LinguistTools REQUIRED)
 
 set(CUTELYST_API_LEVEL ${PROJECT_VERSION_MAJOR})
@@ -19,6 +24,7 @@ set(CUTELYST_API_LEVEL ${PROJECT_VERSION_MAJOR})
 # Qt < 6.10: -idbased is required so QM files are indexed by message ID,
 # which is needed by QTranslator::translate(nullptr, id, ...) / qtTrId().
 # Qt >= 6.10: always generates both hash tables; -idbased is deprecated.
+set(CUTELYST_LRELEASE_OPTIONS "")
 if (Qt6_VERSION VERSION_LESS "6.10.0")
     set(CUTELYST_LRELEASE_OPTIONS OPTIONS -idbased)
 endif()
@@ -32,6 +38,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN 1)
+# CMake 3.28+/4.x may scan for C++20 modules by default. We do not use modules,
+# and scanning libstdc++ module sources with -Werror -Wundef breaks the build
+# (e.g. GCC 15 on ubuntu-26.04).
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 # As moc files are generated in the binary dir, tell CMake
 # to always look for includes there:
@@ -40,10 +50,6 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 if (WIN32)
     set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    if(MSVC)
-        add_definitions(-D_SCL_SECURE_NO_WARNINGS)
-        add_definitions(-D_CRT_SECURE_NO_DEPRECATE)
-    endif()
 endif ()
 
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -117,7 +123,39 @@ message(STATUS "CUTELYST_I18N_DIR: ${CUTELYST_I18N_FULL_DIR}")
 
 configure_file(config.h.in ${CMAKE_CURRENT_BINARY_DIR}/config.h)
 
+# Project-wide build flags/includes. Linked PUBLIC from Cutelyst::Core with
+# $<BUILD_INTERFACE:...> so in-tree dependents inherit them without exporting
+# the helper target. Targets that do not link Core (e.g. EventLoopEPoll) get
+# them via set_compiler_flags().
+add_library(cutelyst_compile_options INTERFACE)
+add_library(Cutelyst::CompileOptions ALIAS cutelyst_compile_options)
+target_compile_definitions(cutelyst_compile_options INTERFACE
+    QT_NO_KEYWORDS
+    QT_NO_CAST_TO_ASCII
+    QT_NO_CAST_FROM_ASCII
+    QT_STRICT_ITERATORS
+    QT_NO_URL_CAST_FROM_STRING
+    QT_NO_CAST_FROM_BYTEARRAY
+    QT_USE_QSTRINGBUILDER
+    QT_NO_SIGNALS_SLOTS_KEYWORDS
+    QT_USE_FAST_OPERATOR_PLUS
+    QT_DISABLE_DEPRECATED_BEFORE=0x060600
+)
+target_include_directories(cutelyst_compile_options INTERFACE
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/Cutelyst>
+    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}>
+)
+if(MSVC)
+    target_compile_definitions(cutelyst_compile_options INTERFACE
+        _SCL_SECURE_NO_WARNINGS
+        _CRT_SECURE_NO_DEPRECATE
+    )
+endif()
+
 macro(set_compiler_flags targetName)
+    target_link_libraries(${targetName} PRIVATE Cutelyst::CompileOptions)
+
     if(ENABLE_MAINTAINER_CFLAGS)
         target_compile_definitions(${targetName} PRIVATE QT_DEPRECATED_WARNINGS)
 
@@ -145,25 +183,6 @@ macro(set_compiler_flags targetName)
         target_compile_options(${targetName} PRIVATE -Werror -Wundef -Wno-error=deprecated-declarations)
     endif()
 endmacro()
-
-add_definitions(
-    -DQT_NO_KEYWORDS
-    -DQT_NO_CAST_TO_ASCII
-    -DQT_NO_CAST_FROM_ASCII
-    -DQT_STRICT_ITERATORS
-    -DQT_NO_URL_CAST_FROM_STRING
-    -DQT_NO_CAST_FROM_BYTEARRAY
-    -DQT_USE_QSTRINGBUILDER
-    -DQT_NO_SIGNALS_SLOTS_KEYWORDS
-    -DQT_USE_FAST_OPERATOR_PLUS
-    -DQT_DISABLE_DEPRECATED_BEFORE=0x060600
-)
-
-include_directories(
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/Cutelyst
-    ${CMAKE_CURRENT_BINARY_DIR}
-)
 
 # cmake config files
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules/cutelystqt-config.cmake.in
