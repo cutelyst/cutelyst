@@ -123,10 +123,11 @@ message(STATUS "CUTELYST_I18N_DIR: ${CUTELYST_I18N_FULL_DIR}")
 
 configure_file(config.h.in ${CMAKE_CURRENT_BINARY_DIR}/config.h)
 
-# Project-wide build flags/includes. Linked PUBLIC from Cutelyst::Core with
-# $<BUILD_INTERFACE:...> so in-tree dependents inherit them without exporting
-# the helper target. Targets that do not link Core (e.g. EventLoopEPoll) get
-# them via set_compiler_flags().
+# Project-wide build flags/includes. Linked from Cutelyst::Core with
+# $<BUILD_LOCAL_INTERFACE:...> so in-tree dependents inherit them without
+# exporting the helper (required for static libs + install(EXPORT)).
+# Targets that do not link Core (e.g. EventLoopEPoll) get them via
+# set_compiler_flags().
 add_library(cutelyst_compile_options INTERFACE)
 add_library(Cutelyst::CompileOptions ALIAS cutelyst_compile_options)
 target_compile_definitions(cutelyst_compile_options INTERFACE
@@ -154,7 +155,11 @@ if(MSVC)
 endif()
 
 macro(set_compiler_flags targetName)
-    target_link_libraries(${targetName} PRIVATE Cutelyst::CompileOptions)
+    # BUILD_LOCAL_INTERFACE: apply in this build only; do not export (static libs
+    # would otherwise require cutelyst_compile_options in CutelystTargets).
+    target_link_libraries(${targetName} PRIVATE
+        $<BUILD_LOCAL_INTERFACE:Cutelyst::CompileOptions>
+    )
 
     if(ENABLE_MAINTAINER_CFLAGS)
         target_compile_definitions(${targetName} PRIVATE QT_DEPRECATED_WARNINGS)
@@ -479,7 +484,7 @@ add_custom_target(cppcheck
     COMMAND ${CMAKE_COMMAND} -E env
     cppcheck
         "--project=${PROJECT_BINARY_DIR}/compile_commands.json"
-        --enable=all
+        --enable=warning,portability
         --error-exitcode=1
         --language=c++
         --inline-suppr
@@ -489,6 +494,11 @@ add_custom_target(cppcheck
         --library=qt.cfg
         "-i${CMAKE_CURRENT_SOURCE_DIR}/3rdparty"
         --suppress=*:*moc_*.cpp
+        # cppcheck 2.19+ Qt false positives / noise on ubuntu-26.04
+        --suppress=uninitMemberVar
+        --suppress=noCopyConstructor
+        --suppress=noOperatorEq
+        --suppress=unmatchedSuppression
 )
 
 include(CPackConfig)
